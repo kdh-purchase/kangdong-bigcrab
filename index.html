@@ -89,7 +89,7 @@ class Component extends DCLogic {
     this.state = { tab: 'home', px: 180, py: 420, pinch: false, popN: 0, popX: 0, popY: 0, hasPop: false,
       authed: false, me: '', viewAsUser: false, pw: '', nameIn: '', loginErr: '',
       bubble: true, crabX: 270, crabY: 674, notices: NOTICES, noticeForm: false, nTitle: '', nBody: '', nPin: false,
-      posts: [], dPhotos: [], dFiles: [], attachErr: '', viewer: '', postForm: false, pBody: '', pCat: '자유', boardCat: '전체', members: MEMBERS.slice(), rsvp, settles: [], settleView: 'latest', selSettle: '', settleFromList: false, sfErr: '', openStatus: '',
+      posts: [], dPhotos: [], dFiles: [], attachErr: '', viewer: '', postForm: false, pBody: '', pCat: '자유', boardCat: '전체', members: MEMBERS.slice(), rsvp, cands: [{ id: 'cand1', value: '' }, { id: 'cand2', value: '' }], settles: [], settleView: 'latest', selSettle: '', settleFromList: false, sfErr: '', openStatus: '',
       sf: { name: '2026 송년회', date: '2026-12-22', total: '', fund: '', count: '', account: '' }, showForm: false, vtype: '장소', newName: '', newDept: '' };
   }
   componentWillUnmount() { clearTimeout(this.t1); clearTimeout(this.t2); }
@@ -264,6 +264,10 @@ class Component extends DCLogic {
       vtypes: ['장소', '날짜', '메뉴', '기타'].map((label) => ({ label,
         bg: s.vtype === label ? '#1F3A5F' : '#FFFFFF', fg: s.vtype === label ? '#FFFFFF' : '#2A211E',
         pick: () => this.setState({ vtype: label }) })),
+      cands: s.cands.map((c, i) => ({ id: c.id, value: c.value, label: '후보 ' + (i + 1), removable: i >= 2, removeLabel: '후보 ' + (i + 1) + ' 삭제',
+        set: (e) => this.setState({ cands: s.cands.map((x) => x.id === c.id ? { ...x, value: e.target.value } : x) }),
+        remove: () => this.setState({ cands: s.cands.filter((x) => x.id !== c.id) }) })),
+      addCand: () => this.setState({ cands: [...s.cands, { id: 'cand' + Date.now(), value: '' }] }),
       candHint: s.vtype === '장소' ? '식당 이름 또는 네이버 지도 링크' : s.vtype === '날짜' ? '예: 1/12(화)' : '후보 입력',
       dateVote: [['12/14(월)', 7, 44], ['12/16(수)', 8, 50], ['12/22(화)', 9, 56], ['12/23(수)', 4, 25]].map(([label, n, pct]) => ({
         label, n, pct, fill: label === '12/22(화)' ? '#FFE0D2' : '#F3EEEA', border: label === '12/22(화)' ? '#C73E24' : '#EEE3DA' })),
@@ -447,8 +451,16 @@ ${(v.vtypes || []).map((_v) => html`
 `)}
 </div>
 <label style="font-size: 12px; color: #6B5A52; display: flex; flex-direction: column; gap: 4px">투표 제목<input placeholder="예: 신년회 장소 투표" style="height: 40px; border: 1px solid #E5CFC1; border-radius: 10px; padding: 0 10px; font-size: 14px" /></label>
-<label style="font-size: 12px; color: #6B5A52; display: flex; flex-direction: column; gap: 4px">후보 1<input placeholder=${v.candHint} style="height: 40px; border: 1px solid #E5CFC1; border-radius: 10px; padding: 0 10px; font-size: 14px" /></label>
-<label style="font-size: 12px; color: #6B5A52; display: flex; flex-direction: column; gap: 4px">후보 2<input placeholder=${v.candHint} style="height: 40px; border: 1px solid #E5CFC1; border-radius: 10px; padding: 0 10px; font-size: 14px" /></label>
+${(v.cands || []).map((_cd) => html`
+<div style="display: flex; flex-direction: column; gap: 4px">
+<label for=${_cd.id} style="font-size: 12px; color: #6B5A52">${_cd.label}</label>
+<div style="display: flex; gap: 6px; align-items: center">
+<input id=${_cd.id} value=${_cd.value} onInput=${_cd.set} placeholder=${v.candHint} style="flex: 1; min-width: 0; height: 40px; border: 1px solid #E5CFC1; border-radius: 10px; padding: 0 10px; font-size: 14px" />
+${_cd.removable ? html`<button onClick=${_cd.remove} aria-label=${_cd.removeLabel} style="width: 40px; height: 40px; border-radius: 10px; border: 1px solid #E5CFC1; background: #FFFFFF; color: #9B2C1C; font-size: 16px">×</button>` : null}
+</div>
+</div>
+`)}
+<button onClick=${v.addCand} style="height: 40px; border-radius: 10px; border: 1.5px dashed #C9A898; background: #FFF9F5; color: #4F433E; font-size: 13px; font-weight: 700">+ 후보 추가</button>
 <div style="display: flex; gap: 12px; align-items: center; font-size: 13px; color: #4F433E"><label style="display: flex; gap: 4px; align-items: center"><input type="checkbox" /> 복수선택</label><label style="display: flex; gap: 4px; align-items: center"><input type="checkbox" /> 익명</label><span>마감: 3일 후</span></div>
 <button onClick=${v.toggleForm} style="height: 44px; border-radius: 12px; border: 0; background: #1F3A5F; color: #FFFFFF; font-weight: 700">투표 올리기</button>
 </section>
