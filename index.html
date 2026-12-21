@@ -36,6 +36,9 @@ return { html: fe, render: M, PComponent: d };
 class DCLogic extends PComponent {}
 const API = 'https://script.google.com/macros/s/AKfycbzf3KzO9q_8mFjtKwZZca1o1EzU0_T_j_4vTWA0JA0VKfBZ0Q78YjTBSauFzbjJTmGSaQ/exec';
 const CRED_KEY = 'kdg_cred_v1';
+const DATA_KEY = 'kdg_data_v1';
+const hashOf = async (pw, name) => { try { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('kdg|' + pw + '|' + name));
+  return Array.from(new Uint8Array(b)).map((x) => x.toString(16).padStart(2, '0')).join(''); } catch (e) { return ''; } };
 const toB64 = (blob) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] || ''); r.onerror = no; r.readAsDataURL(blob); });
 const shrink = (file) => new Promise((ok) => {
   if (!/^image\/(jpeg|png|webp|heic|heif)/i.test(file.type)) { ok(file); return; }
@@ -95,18 +98,12 @@ class Component extends DCLogic {
   }
   apply(j) {
     const d = j.data;
+    if (this.credHash) { try { localStorage.setItem(DATA_KEY, JSON.stringify({ h: this.credHash, me: j.me, data: d })); } catch (e) {} }
     this.setState({ members: d.members, rsvp: d.rsvp, notices: d.notices, posts: d.posts, settles: d.settles, votes: d.votes,
       fundHold: d.fundHold, isAdminSrv: !!(j.me && j.me.admin) });
   }
   boot() {
-    let c = null;
-    try { c = JSON.parse(localStorage.getItem(CRED_KEY) || 'null'); } catch (e) {}
-    if (c && c.pw && c.name) {
-      this.cred = c;
-      this.setState({ authed: true, me: c.name, busy: '불러오는 중…' });
-      this.api('login', null, true).then(() => this.setState({ busy: '' }))
-        .catch((e) => { this.cred = null; this.setState({ authed: false, me: '', busy: '', loginErr: e.message }); });
-    }
+    try { localStorage.removeItem(CRED_KEY); } catch (e) {}
     this.poll = setInterval(() => {
       if (this.state.authed && !document.hidden && !this.state.busy) this.api('load', null, true).catch(() => {});
     }, 30000);
@@ -263,7 +260,7 @@ class Component extends DCLogic {
       isAdmin, isUser: !isAdmin, modeLabel: (isAdmin ? '관리자 · ' : canAdmin ? '일반화면 · ' : '회원 · ') + meName, modeBg: isAdmin ? '#1F3A5F' : '#EEE8E4', modeFg: isAdmin ? '#FFFFFF' : '#4F433E',
       canAdmin, notAdminUser: !canAdmin, meName, notAuthed: !s.authed,
       toggleView: () => this.setState({ viewAsUser: !s.viewAsUser, tab: s.tab === 'members' ? 'home' : s.tab, showForm: false, noticeForm: false }),
-      logout: () => { this.cred = null; try { localStorage.removeItem(CRED_KEY); } catch (e) {} this.setState({ authed: false, me: '', pw: '', nameIn: '', loginErr: '', viewAsUser: false, tab: 'home', members: [], rsvp: {}, notices: [], posts: [], settles: [], votes: [], isAdminSrv: false, err: '' }); },
+      logout: () => { this.cred = null; this.credHash = ''; this.setState({ authed: false, me: '', pw: '', nameIn: '', loginErr: '', viewAsUser: false, tab: 'home', members: [], rsvp: {}, notices: [], posts: [], settles: [], votes: [], isAdminSrv: false, err: '' }); },
       pw: s.pw, nameIn: s.nameIn, loginErr: s.loginErr, hasErr: !!s.loginErr,
       setPw: (e) => this.setState({ pw: e.target.value.replace(/[^0-9]/g, '').slice(0, 8), loginErr: '' }),
       setNameIn: (e) => this.setState({ nameIn: e.target.value, loginErr: '' }),
@@ -275,10 +272,23 @@ class Component extends DCLogic {
         if (s.loginBusy) return;
         this.cred = { pw: s.pw, name };
         this.setState({ loginBusy: true, loginErr: '' });
-        this.api('login', null, true).then(() => {
-          try { localStorage.setItem(CRED_KEY, JSON.stringify(this.cred)); } catch (x) {}
-          this.setState({ authed: true, me: name, pw: '', loginBusy: false, loginErr: '', tab: 'home', viewAsUser: false });
-        }).catch((x) => { this.cred = null; this.setState({ loginBusy: false, loginErr: x.message }); });
+        hashOf(s.pw, name).then((h) => {
+          let saved = null;
+          try { saved = JSON.parse(localStorage.getItem(DATA_KEY) || 'null'); } catch (x) {}
+          const quick = !!(h && saved && saved.h === h && saved.data);
+          if (quick) {
+            this.apply({ me: saved.me, data: saved.data });
+            this.setState({ authed: true, me: name, pw: '', loginErr: '', tab: 'home', viewAsUser: false, busy: '최신 내용 불러오는 중…' });
+          }
+          this.credHash = h;
+          this.api('login', null, true).then(() => {
+            this.setState(quick ? { loginBusy: false, busy: '' } : { authed: true, me: name, pw: '', loginBusy: false, loginErr: '', tab: 'home', viewAsUser: false, busy: '' });
+          }).catch((x) => {
+            this.cred = null; this.credHash = '';
+            this.setState({ authed: false, me: '', loginBusy: false, busy: '', loginErr: x.message, isAdminSrv: false,
+              members: [], rsvp: {}, notices: [], posts: [], settles: [], votes: [] });
+          });
+        });
       }, showFormNow: isAdmin && s.showForm,
       goHome: go('home'), goMeet: go('meet'), goMembers: go('members'),
       memBtnBg: tab === 'members' ? '#FFE3D6' : '#FFFFFF',
