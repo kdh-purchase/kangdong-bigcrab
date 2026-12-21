@@ -34,29 +34,19 @@ var e,n,_,t,o,r,u,l={},i=[],c=/acit|ex(?:s|g|n|p|$)|rph|grid|ows|mnc|ntw|ine[ch]
 return { html: fe, render: M, PComponent: d };
 })();
 class DCLogic extends PComponent {}
-const MEMBERS = [
-  { n: '황진오', d: '기획예산팀', role: '회장 예정' },
-  { n: '허윤석', d: '원무팀', role: '총무 예정' },
-  { n: '김태우', d: '구매관리팀', role: '사이트관리' },
-  { n: '박병준', d: '원무팀', role: '' },
-  { n: '김민성', d: '정보전략팀', role: '' },
-  { n: '김기훈', d: '정보전략팀', role: '' },
-  { n: '윤한철', d: '재무팀', role: '' },
-  { n: '김형준', d: '정보전략팀', role: '' },
-  { n: '구본철', d: '인재경영팀', role: '' },
-  { n: '이경환', d: '인재경영팀', role: '' },
-  { n: '최병선', d: '정보전략팀', role: '' },
-  { n: '정현규', d: '정보전략팀', role: '' },
-  { n: '엄지용', d: '대외협력팀', role: '' },
-  { n: '김현구', d: '홍보팀', role: '' },
-  { n: '강대준', d: '원무팀', role: '' },
-  { n: '김종환', d: '사회사업팀', role: '' },
-  { n: '유민규', d: '정보전략팀', role: '' }
-];
-const ATTEND = ['강대준', '황진오', '김태우', '박병준', '김현구', '윤한철', '김기훈', '최병선', '허윤석', '정현규', '엄지용', '김민성', '유민규'];
-const FUND_HOLD = 240717;
-const PASSWORD = '1022';
-const ADMINS = ['황진오', '허윤석', '김태우'];
+const API = 'https://script.google.com/macros/s/AKfycbzf3KzO9q_8mFjtKwZZca1o1EzU0_T_j_4vTWA0JA0VKfBZ0Q78YjTBSauFzbjJTmGSaQ/exec';
+const CRED_KEY = 'kdg_cred_v1';
+const toB64 = (blob) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] || ''); r.onerror = no; r.readAsDataURL(blob); });
+const shrink = (file) => new Promise((ok) => {
+  if (!/^image\/(jpeg|png|webp|heic|heif)/i.test(file.type)) { ok(file); return; }
+  const img = new Image(); const u = URL.createObjectURL(file);
+  img.onload = () => { const k = Math.min(1, 1600 / Math.max(img.width, img.height)); const c = document.createElement('canvas');
+    c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    URL.revokeObjectURL(u); c.toBlob((bl) => ok(bl || file), 'image/jpeg', 0.85); };
+  img.onerror = () => { URL.revokeObjectURL(u); ok(file); }; img.src = u;
+});
+const thumbUrl = (id, w) => 'https://lh3.googleusercontent.com/d/' + id + '=w' + w;
+const fileUrl = (id) => 'https://drive.google.com/uc?export=download&id=' + id;
 const ICONS = {
   home: 'M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z',
   meet: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M9 15l2 2 4-4',
@@ -70,11 +60,6 @@ const STATUS = {
   '미정': { bg: '#FFF0CC', fg: '#7A5300' },
   '미응답': { bg: '#EEE8E4', fg: '#5E524C' }
 };
-const NOTICES = [
-  { id: 'n1', pin: true, author: '허윤석', date: '12.15', title: '송년회 장소 공지 – 참토우 둔촌역점', body: '12.22(화) 오후 6시, 서울시 강동구 풍성로 215 1층' },
-  { id: 'n2', pin: false, author: '허윤석', date: '', title: '송년회 날짜 12월 22일(화) 최종 확정', body: '날짜 투표 결과 1위 (16명 참여 중 9명)' },
-  { id: 'n3', pin: false, author: '허윤석', date: '11.27', title: '강.동.대.계 모임을 시작합니다', body: '부서와 직무를 넘어 편하게 소통하는 모임이 되었으면 합니다.' }
-];
 const today = () => { const d = new Date(); return String(d.getMonth() + 1).padStart(2, '0') + '.' + String(d.getDate()).padStart(2, '0'); };
 const MAX_FILE = 20 * 1024 * 1024;
 const sizeText = (b) => b >= 1048576 ? (b / 1048576).toFixed(1) + 'MB' : Math.max(1, Math.round(b / 1024)) + 'KB';
@@ -85,15 +70,47 @@ const num = (v) => Number(String(v).replace(/[^0-9]/g, '')) || 0;
 class Component extends DCLogic {
   constructor(props) {
     super(props);
-    const rsvp = {};
-    MEMBERS.forEach((m) => { rsvp[m.n] = ATTEND.includes(m.n) ? '참석' : '불참'; });
     this.state = { tab: 'home', px: 180, py: 420, pinch: false, popN: 0, popX: 0, popY: 0, hasPop: false,
       authed: false, me: '', viewAsUser: false, pw: '', nameIn: '', loginErr: '',
-      bubble: true, crabX: 270, crabY: 674, notices: NOTICES, noticeForm: false, nTitle: '', nBody: '', nPin: false,
-      posts: [], dPhotos: [], dFiles: [], attachErr: '', viewer: '', postForm: false, pBody: '', pCat: '자유', boardCat: '전체', members: MEMBERS.slice(), rsvp, cands: [{ id: 'cand1', value: '' }, { id: 'cand2', value: '' }], settles: [], settleView: 'latest', selSettle: '', settleFromList: false, sfErr: '', openStatus: '',
+      bubble: true, crabX: 270, crabY: 674, notices: [], noticeForm: false, nTitle: '', nBody: '', nPin: false,
+      posts: [], dPhotos: [], dFiles: [], attachErr: '', viewer: '', postForm: false, pBody: '', pCat: '자유', boardCat: '전체', members: [], rsvp: {}, votes: [], fundHold: 0, isAdminSrv: false, busy: '', err: '', loginBusy: false, vTitle: '', vMulti: false, vAnon: false, vSel: {}, cands: [{ id: 'cand1', value: '' }, { id: 'cand2', value: '' }], settles: [], settleView: 'latest', selSettle: '', settleFromList: false, sfErr: '', openStatus: '',
       sf: { name: '2026 송년회', date: '2026-12-22', total: '', fund: '', count: '', account: '' }, showForm: false, vtype: '장소', newName: '', newDept: '' };
   }
-  componentWillUnmount() { clearTimeout(this.t1); clearTimeout(this.t2); }
+  componentWillUnmount() { clearTimeout(this.t1); clearTimeout(this.t2); clearInterval(this.poll); }
+  async api(action, extra, quiet) {
+    const cred = this.cred || {};
+    if (!quiet) this.setState({ busy: '저장 중…', err: '' });
+    try {
+      const res = await fetch(API, { method: 'POST', body: JSON.stringify({ ...(extra || {}), action, pw: cred.pw, name: cred.name }) });
+      const j = await res.json();
+      if (!j.ok) throw new Error(j.error || '처리하지 못했어요.');
+      if (j.data) this.apply(j);
+      if (!quiet) this.setState({ busy: '' });
+      return j;
+    } catch (e) {
+      const msg = e && e.message && e.message !== 'Failed to fetch' && e.name !== 'SyntaxError' ? e.message : '서버에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.';
+      if (!quiet) this.setState({ busy: '', err: msg });
+      throw new Error(msg);
+    }
+  }
+  apply(j) {
+    const d = j.data;
+    this.setState({ members: d.members, rsvp: d.rsvp, notices: d.notices, posts: d.posts, settles: d.settles, votes: d.votes,
+      fundHold: d.fundHold, isAdminSrv: !!(j.me && j.me.admin) });
+  }
+  boot() {
+    let c = null;
+    try { c = JSON.parse(localStorage.getItem(CRED_KEY) || 'null'); } catch (e) {}
+    if (c && c.pw && c.name) {
+      this.cred = c;
+      this.setState({ authed: true, me: c.name, busy: '불러오는 중…' });
+      this.api('login', null, true).then(() => this.setState({ busy: '' }))
+        .catch((e) => { this.cred = null; this.setState({ authed: false, me: '', busy: '', loginErr: e.message }); });
+    }
+    this.poll = setInterval(() => {
+      if (this.state.authed && !document.hidden && !this.state.busy) this.api('load', null, true).catch(() => {});
+    }, 30000);
+  }
   pt(e) {
     const r = e.currentTarget.getBoundingClientRect();
     if (!r.width) return null;
@@ -109,24 +126,24 @@ class Component extends DCLogic {
     const s = this.state;
     const meName = s.me;
     const meRow = s.members.find((m) => m.n === meName) || { n: meName, d: '' };
-    const canAdmin = s.authed && ADMINS.includes(meName);
+    const canAdmin = s.authed && s.isAdminSrv;
     const isAdmin = canAdmin && !s.viewAsUser;
     const tab = !isAdmin && s.tab === 'members' ? 'home' : s.tab;
-    const go = (tab) => () => this.setState({ tab, bubble: true });
+    const go = (tab) => () => { this.setState({ tab, bubble: true }); if (s.authed && !s.busy) this.api('load', null, true).catch(() => {}); };
     const members = s.members;
     const stat = (n) => s.rsvp[n] || '미응답';
     const attendCount = members.filter((m) => stat(m.n) === '참석').length;
     const absentCount = members.filter((m) => stat(m.n) === '불참' || stat(m.n) === '미정').length;
     const noneCount = members.length - attendCount - absentCount;
     const usedSum = s.settles.reduce((a, x) => a + x.used, 0);
-    const balance = FUND_HOLD - usedSum;
+    const balance = s.fundHold - usedSum;
     const won = (n) => n.toLocaleString('ko-KR') + '원';
     const dText = (d) => { const p = String(d).split('-'); return p.length === 3 ? p[0] + '.' + p[1] + '.' + p[2] : d; };
     const sorted = s.settles.slice().sort((a, b) => (b.date + b.id).localeCompare(a.date + a.id));
     const decorate = (x) => ({ ...x, dateText: dText(x.date), totalText: won(x.total), usedText: won(x.used), excessText: won(x.total - x.used),
       perText: won(x.per), meta: '올린 사람 ' + x.author + ' · ' + x.posted,
       open: () => this.setState({ settleView: 'detail', selSettle: x.id, settleFromList: true }),
-      remove: () => this.setState({ settles: s.settles.filter((y) => y.id !== x.id), settleView: 'latest', selSettle: '' }) });
+      remove: () => this.api('delSettle', { id: x.id }).then(() => this.setState({ settleView: 'latest', selSettle: '' })).catch(() => {}) });
     const curRaw = s.settleView === 'detail' ? s.settles.find((x) => x.id === s.selSettle) : sorted[0];
     const sfTotal = num(s.sf.total), sfFund = num(s.sf.fund);
     const sfCount = s.sf.count === '' ? attendCount : num(s.sf.count);
@@ -168,7 +185,7 @@ class Component extends DCLogic {
       rootH: Math.round(s.H || 844), crabX: Math.round(s.crabX), crabY: Math.round(s.crabY),
       bubbleX: Math.round(s.crabX >= 200 ? s.crabX - 184 : s.crabX + 104), bubbleY: Math.round(Math.max(70, s.crabY - 70)),
       notices: s.notices.map((n) => ({ ...n, meta: n.author + (n.date ? ' · ' + n.date : ''),
-        remove: () => this.setState({ notices: s.notices.filter((x) => x.id !== n.id) }) })),
+        remove: () => this.api('delNotice', { id: n.id }).catch(() => {}) })),
       noticeFormNow: isAdmin && s.noticeForm, noticeBtn: s.noticeForm ? '닫기' : '+ 공지 작성',
       toggleNotice: () => this.setState({ noticeForm: !s.noticeForm }),
       nTitle: s.nTitle, nBody: s.nBody, nPin: s.nPin,
@@ -177,8 +194,8 @@ class Component extends DCLogic {
       togglePin: () => this.setState({ nPin: !s.nPin }),
       addNotice: () => {
         const title = s.nTitle.trim(); if (!title) return;
-        const n = { id: 'n' + Date.now(), pin: s.nPin, author: meName, date: today(), title, body: s.nBody.trim() };
-        this.setState({ notices: pinFirst([n, ...s.notices]), nTitle: '', nBody: '', nPin: false, noticeForm: false });
+        this.api('addNotice', { title, body: s.nBody.trim(), pin: s.nPin })
+          .then(() => this.setState({ nTitle: '', nBody: '', nPin: false, noticeForm: false })).catch(() => {});
       },
       postForm: s.postForm, postBtn: s.postForm ? '닫기' : '글쓰기',
       togglePost: () => this.setState({ postForm: !s.postForm }),
@@ -191,29 +208,49 @@ class Component extends DCLogic {
         const list = Array.from(e.target.files || []).filter((f) => f.type.indexOf('image/') === 0);
         e.target.value = '';
         const room = 10 - s.dPhotos.length;
-        const ok = list.slice(0, Math.max(0, room)).map((f, i) => ({ id: 'ph' + Date.now() + i, name: f.name, url: URL.createObjectURL(f) }));
+        const ok = list.slice(0, Math.max(0, room)).map((f, i) => ({ id: 'ph' + Date.now() + i, name: f.name, url: URL.createObjectURL(f), file: f }));
         this.setState({ dPhotos: [...s.dPhotos, ...ok], attachErr: list.length > room ? '사진은 최대 10장까지 올릴 수 있어요.' : '' });
       },
       onPickFiles: (e) => {
         const list = Array.from(e.target.files || []);
         e.target.value = '';
-        const ok = list.filter((f) => f.size <= MAX_FILE).map((f, i) => ({ id: 'f' + Date.now() + i, name: f.name, size: f.size, url: URL.createObjectURL(f) }));
+        const ok = list.filter((f) => f.size <= MAX_FILE).map((f, i) => ({ id: 'f' + Date.now() + i, name: f.name, size: f.size, url: URL.createObjectURL(f), file: f }));
         this.setState({ dFiles: [...s.dFiles, ...ok], attachErr: ok.length < list.length ? '20MB가 넘는 파일은 빠졌어요.' : '' });
       },
       attachErr: s.attachErr, hasAttachErr: !!s.attachErr,
       hasDraftPhotos: s.dPhotos.length > 0,
       draftPhotos: s.dPhotos.map((ph) => ({ ...ph, remove: () => { URL.revokeObjectURL(ph.url); this.setState({ dPhotos: s.dPhotos.filter((x) => x.id !== ph.id) }); } })),
       draftFiles: s.dFiles.map((f) => ({ ...f, sizeText: sizeText(f.size), remove: () => { URL.revokeObjectURL(f.url); this.setState({ dFiles: s.dFiles.filter((x) => x.id !== f.id) }); } })),
-      addPost: () => {
+      addPost: async () => {
         const body = s.pBody.trim(); if (!body && !s.dPhotos.length && !s.dFiles.length) return;
-        const q = { id: 'p' + Date.now(), cat: s.pCat, author: meName, dept: meRow.d, date: today(), body, photos: s.dPhotos, files: s.dFiles };
-        this.setState({ posts: [q, ...s.posts], pBody: '', dPhotos: [], dFiles: [], attachErr: '', postForm: false, boardCat: '전체' });
+        if (s.busy) return;
+        const all = s.dPhotos.length + s.dFiles.length; let k = 0;
+        try {
+          const photos = [], files = [];
+          for (const ph of s.dPhotos) {
+            k++; this.setState({ busy: '사진 올리는 중 (' + k + '/' + all + ')', err: '' });
+            const bl = await shrink(ph.file);
+            const nm = bl === ph.file ? ph.name : ph.name.replace(/\.[^.]+$/, '') + '.jpg';
+            const r = await this.api('upload', { fileName: nm, mime: bl.type || 'image/jpeg', data: await toB64(bl) }, true);
+            photos.push({ id: r.file.id, name: r.file.name });
+          }
+          for (const f of s.dFiles) {
+            k++; this.setState({ busy: '파일 올리는 중 (' + k + '/' + all + ')', err: '' });
+            const r = await this.api('upload', { fileName: f.name, mime: f.file.type || 'application/octet-stream', data: await toB64(f.file) }, true);
+            files.push({ id: r.file.id, name: r.file.name, size: r.file.size });
+          }
+          this.setState({ busy: '글 저장 중…' });
+          await this.api('addPost', { cat: s.pCat, body, photos, files }, true);
+          s.dPhotos.concat(s.dFiles).forEach((x) => URL.revokeObjectURL(x.url));
+          this.setState({ busy: '', pBody: '', dPhotos: [], dFiles: [], attachErr: '', postForm: false, boardCat: '전체' });
+        } catch (e) { this.setState({ busy: '', err: e.message }); }
       },
       posts: s.posts.filter((q) => s.boardCat === '전체' || q.cat === s.boardCat).map((q) => ({ ...q,
         hasBody: !!q.body, hasPhotos: q.photos.length > 0,
-        photos: q.photos.map((ph) => ({ ...ph, view: () => this.setState({ viewer: ph.url }) })),
-        files: q.files.map((f) => ({ ...f, sizeText: sizeText(f.size) })),
-        meta: q.author + ' · ' + q.dept + ' · ' + q.date, remove: () => this.setState({ posts: s.posts.filter((x) => x.id !== q.id) }) })),
+        photos: q.photos.map((ph) => ({ ...ph, thumb: thumbUrl(ph.id, 500), view: () => this.setState({ viewer: thumbUrl(ph.id, 1600) }) })),
+        files: q.files.map((f) => ({ ...f, url: fileUrl(f.id), sizeText: sizeText(f.size) })),
+        canDel: q.author === meName || isAdmin,
+        meta: q.author + ' · ' + q.dept + ' · ' + q.date, remove: () => this.api('delPost', { id: q.id }).catch(() => {}) })),
       hasViewer: !!s.viewer, viewerUrl: s.viewer || '', closeViewer: () => this.setState({ viewer: '' }),
       noPosts: !s.posts.some((q) => s.boardCat === '전체' || q.cat === s.boardCat),
       bubble: s.bubble,
@@ -226,17 +263,22 @@ class Component extends DCLogic {
       isAdmin, isUser: !isAdmin, modeLabel: (isAdmin ? '관리자 · ' : canAdmin ? '일반화면 · ' : '회원 · ') + meName, modeBg: isAdmin ? '#1F3A5F' : '#EEE8E4', modeFg: isAdmin ? '#FFFFFF' : '#4F433E',
       canAdmin, notAdminUser: !canAdmin, meName, notAuthed: !s.authed,
       toggleView: () => this.setState({ viewAsUser: !s.viewAsUser, tab: s.tab === 'members' ? 'home' : s.tab, showForm: false, noticeForm: false }),
-      logout: () => this.setState({ authed: false, me: '', pw: '', nameIn: '', loginErr: '', viewAsUser: false, tab: 'home' }),
+      logout: () => { this.cred = null; try { localStorage.removeItem(CRED_KEY); } catch (e) {} this.setState({ authed: false, me: '', pw: '', nameIn: '', loginErr: '', viewAsUser: false, tab: 'home', members: [], rsvp: {}, notices: [], posts: [], settles: [], votes: [], isAdminSrv: false, err: '' }); },
       pw: s.pw, nameIn: s.nameIn, loginErr: s.loginErr, hasErr: !!s.loginErr,
       setPw: (e) => this.setState({ pw: e.target.value.replace(/[^0-9]/g, '').slice(0, 8), loginErr: '' }),
       setNameIn: (e) => this.setState({ nameIn: e.target.value, loginErr: '' }),
       login: (e) => {
         if (e && e.preventDefault) e.preventDefault();
         const name = s.nameIn.replace(/\s/g, '');
-        if (s.pw !== PASSWORD) { this.setState({ loginErr: '비밀번호가 맞지 않아요.' }); return; }
+        if (!s.pw) { this.setState({ loginErr: '비밀번호를 입력해 주세요.' }); return; }
         if (!name) { this.setState({ loginErr: '본인 성명을 입력해 주세요.' }); return; }
-        if (!s.members.some((m) => m.n === name)) { this.setState({ loginErr: '동호회 회원 명단에 없는 이름이라 들어갈 수 없어요.' }); return; }
-        this.setState({ authed: true, me: name, pw: '', loginErr: '', tab: 'home', viewAsUser: false });
+        if (s.loginBusy) return;
+        this.cred = { pw: s.pw, name };
+        this.setState({ loginBusy: true, loginErr: '' });
+        this.api('login', null, true).then(() => {
+          try { localStorage.setItem(CRED_KEY, JSON.stringify(this.cred)); } catch (x) {}
+          this.setState({ authed: true, me: name, pw: '', loginBusy: false, loginErr: '', tab: 'home', viewAsUser: false });
+        }).catch((x) => { this.cred = null; this.setState({ loginBusy: false, loginErr: x.message }); });
       }, showFormNow: isAdmin && s.showForm,
       goHome: go('home'), goMeet: go('meet'), goMembers: go('members'),
       memBtnBg: tab === 'members' ? '#FFE3D6' : '#FFFFFF',
@@ -250,7 +292,7 @@ class Component extends DCLogic {
       myOpts: ['참석', '미정', '불참'].map((label) => {
         const on = me === label;
         return { label, bg: on ? '#C73E24' : '#FFFFFF', fg: on ? '#FFFFFF' : '#2A211E', border: on ? '#C73E24' : '#E5CFC1',
-          pick: () => this.setState({ rsvp: { ...s.rsvp, [meName]: label } }) };
+          pick: () => { this.setState({ rsvp: { ...s.rsvp, [meName]: label } }); this.api('setRsvp', { target: meName, status: label }).catch(() => {}); } };
       }),
       meetList: members.slice().sort((a, b) => order[stat(a.n)] - order[stat(b.n)])
         .map((m) => ({ n: m.n, d: m.d, status: stat(m.n), bg: STATUS[stat(m.n)].bg, fg: STATUS[stat(m.n)].fg,
@@ -259,7 +301,7 @@ class Component extends DCLogic {
           opts: ['참석', '미정', '불참', '미응답'].map((label) => {
             const on = stat(m.n) === label;
             return { label, bg: on ? STATUS[label].fg : STATUS[label].bg, fg: on ? '#FFFFFF' : STATUS[label].fg, border: STATUS[label].fg,
-              pick: () => this.setState({ rsvp: { ...s.rsvp, [m.n]: label }, openStatus: '' }) };
+              pick: () => { this.setState({ rsvp: { ...s.rsvp, [m.n]: label }, openStatus: '' }); this.api('setRsvp', { target: m.n, status: label }).catch(() => {}); } };
           }) })),
       showForm: s.showForm, toggleForm: () => this.setState({ showForm: !s.showForm }),
       vtypes: ['장소', '날짜', '메뉴', '기타'].map((label) => ({ label,
@@ -269,6 +311,34 @@ class Component extends DCLogic {
         set: (e) => this.setState({ cands: s.cands.map((x) => x.id === c.id ? { ...x, value: e.target.value } : x) }),
         remove: () => this.setState({ cands: s.cands.filter((x) => x.id !== c.id) }) })),
       addCand: () => this.setState({ cands: [...s.cands, { id: 'cand' + Date.now(), value: '' }] }),
+      vTitle: s.vTitle, setVTitle: (e) => this.setState({ vTitle: e.target.value }),
+      vMulti: s.vMulti, toggleVMulti: () => this.setState({ vMulti: !s.vMulti }),
+      vAnon: s.vAnon, toggleVAnon: () => this.setState({ vAnon: !s.vAnon }),
+      addVote: () => this.api('addVote', { type: s.vtype, title: s.vTitle, cands: s.cands.map((c) => c.value), multi: s.vMulti, anon: s.vAnon, days: 3 })
+        .then(() => this.setState({ showForm: false, vTitle: '', vMulti: false, vAnon: false, cands: [{ id: 'cand1', value: '' }, { id: 'cand2', value: '' }] })).catch(() => {}),
+      noOpenVotes: !s.votes.some((x) => !x.closed),
+      votes: s.votes.map((vt) => {
+        const open = !vt.closed, total = vt.voters, sel = s.vSel[vt.id] || vt.myChoices;
+        const left = vt.deadline ? Math.ceil((vt.deadline - Date.now()) / 86400000) : 0;
+        return { id: vt.id, title: vt.title, open,
+          meta: (vt.multi ? '복수선택' : '단일선택') + (vt.anon ? ' · 익명' : '') + ' · ' + vt.author,
+          badge: open ? '진행 중 · ' + (left > 1 ? left + '일 남음' : '곧 마감') + ' · ' + total + '명' : '종료 · ' + total + '명 참여',
+          badgeBg: open ? '#E3F3E8' : '#EEE8E4', badgeFg: open ? '#1E6B3A' : '#6B5A52',
+          submitLabel: vt.myChoices.length ? '선택 수정하기' : '투표하기',
+          rows: vt.cands.map((c, i) => {
+            const n = vt.counts[i] || 0, pct = total ? Math.round(n / total * 100) : 0, on = sel.indexOf(i) >= 0;
+            const who = vt.anon ? [] : (vt.names[i] || []);
+            return { label: c, n, pct, on, fill: on ? '#FFE0D2' : '#F3EEEA', border: on ? '#C73E24' : '#EEE3DA',
+              mark: open ? (on ? (vt.multi ? '☑ ' : '◉ ') : (vt.multi ? '☐ ' : '○ ')) : '', who: who.join(', '), hasWho: who.length > 0,
+              pick: () => { if (!open) return; const cur = this.state.vSel[vt.id] || vt.myChoices;
+                const next = vt.multi ? (cur.indexOf(i) >= 0 ? cur.filter((x) => x !== i) : [...cur, i]) : [i];
+                this.setState({ vSel: { ...this.state.vSel, [vt.id]: next } }); } };
+          }),
+          submit: () => this.api('castVote', { voteId: vt.id, choices: this.state.vSel[vt.id] || vt.myChoices })
+            .then(() => { const o = { ...this.state.vSel }; delete o[vt.id]; this.setState({ vSel: o }); }).catch(() => {}),
+          close: () => this.api('closeVote', { voteId: vt.id }).catch(() => {}),
+          remove: () => this.api('delVote', { voteId: vt.id }).catch(() => {}) };
+      }),
       candHint: s.vtype === '장소' ? '식당 이름 또는 네이버 지도 링크' : s.vtype === '날짜' ? '예: 1/12(화)' : '후보 입력',
       dateVote: [['12/14(월)', 7, 44], ['12/16(수)', 8, 50], ['12/22(화)', 9, 56], ['12/23(수)', 4, 25]].map(([label, n, pct]) => ({
         label, n, pct, fill: label === '12/22(화)' ? '#FFE0D2' : '#F3EEEA', border: label === '12/22(화)' ? '#C73E24' : '#EEE3DA' })),
@@ -298,21 +368,21 @@ class Component extends DCLogic {
         if (!s.sf.date) { this.setState({ sfErr: '모임 일자를 입력해 주세요.' }); return; }
         if (!sfTotal) { this.setState({ sfErr: '총 결제 금액을 입력해 주세요.' }); return; }
         if (!sfCount) { this.setState({ sfErr: '참석 인원을 입력해 주세요.' }); return; }
-        const x = { id: 's' + Date.now(), name: s.sf.name.trim(), date: s.sf.date, total: sfTotal, used: sfUsed, count: sfCount, per: sfPer,
-          account: s.sf.account.trim() || '[총무 계좌 입력]', author: meName, posted: today() };
-        this.setState({ settles: [...s.settles, x], settleView: 'latest', settleFromList: false,
-          sf: { name: '2026 송년회', date: '2026-12-22', total: '', fund: '', count: '', account: s.sf.account }, sfErr: '' });
+        this.api('addSettle', { meetName: s.sf.name.trim(), date: s.sf.date, total: sfTotal, fund: sfFund, count: sfCount, account: s.sf.account.trim() })
+          .then(() => this.setState({ settleView: 'latest', settleFromList: false,
+            sf: { name: '2026 송년회', date: '2026-12-22', total: '', fund: '', count: '', account: s.sf.account }, sfErr: '' })).catch(() => {});
       },
       newName: s.newName, newDept: s.newDept,
       setNewName: (e) => this.setState({ newName: e.target.value }),
       setNewDept: (e) => this.setState({ newDept: e.target.value }),
       addMember: () => {
         const n = s.newName.trim(); if (!n) return;
-        this.setState({ members: [...members, { n, d: s.newDept.trim() || '부서 미입력', role: '' }],
-          rsvp: { ...s.rsvp, [n]: '미응답' }, newName: '', newDept: '' });
+        this.api('addMember', { memberName: n, dept: s.newDept.trim() }).then(() => this.setState({ newName: '', newDept: '' })).catch(() => {});
       },
       memList: members.map((m) => ({ n: m.n, d: m.d, role: m.role, ini: m.n.slice(0, 1), removeLabel: m.n + ' 삭제',
-        remove: () => this.setState({ members: members.filter((x) => x !== m) }) }))
+        remove: () => this.api('delMember', { memberName: m.n }).catch(() => {}) })),
+      busy: s.busy, hasBusy: !!s.busy, err: s.err, hasErr2: !!s.err, clearErr: () => this.setState({ err: '' }),
+      loginLabel: s.loginBusy ? '확인 중…' : '입장하기'
     };
   }
 }
@@ -451,7 +521,7 @@ ${(v.vtypes || []).map((_v) => html`
 <button onClick=${_v.pick} style="height: 36px; padding: 0 12px; border-radius: 999px; border: 1px solid #E5CFC1; background: ${_v.bg}; color: ${_v.fg}; font-size: 13px">${_v.label}</button>
 `)}
 </div>
-<label style="font-size: 12px; color: #6B5A52; display: flex; flex-direction: column; gap: 4px">투표 제목<input placeholder="예: 신년회 장소 투표" style="height: 40px; border: 1px solid #E5CFC1; border-radius: 10px; padding: 0 10px; font-size: 14px" /></label>
+<label style="font-size: 12px; color: #6B5A52; display: flex; flex-direction: column; gap: 4px">투표 제목<input value=${v.vTitle} onInput=${v.setVTitle} placeholder="예: 신년회 장소 투표" style="height: 40px; border: 1px solid #E5CFC1; border-radius: 10px; padding: 0 10px; font-size: 14px" /></label>
 ${(v.cands || []).map((_cd) => html`
 <div style="display: flex; flex-direction: column; gap: 4px">
 <label for=${_cd.id} style="font-size: 12px; color: #6B5A52">${_cd.label}</label>
@@ -462,11 +532,26 @@ ${_cd.removable ? html`<button onClick=${_cd.remove} aria-label=${_cd.removeLabe
 </div>
 `)}
 <button onClick=${v.addCand} style="height: 40px; border-radius: 10px; border: 1.5px dashed #C9A898; background: #FFF9F5; color: #4F433E; font-size: 13px; font-weight: 700">+ 후보 추가</button>
-<div style="display: flex; gap: 12px; align-items: center; font-size: 13px; color: #4F433E"><label style="display: flex; gap: 4px; align-items: center"><input type="checkbox" /> 복수선택</label><label style="display: flex; gap: 4px; align-items: center"><input type="checkbox" /> 익명</label><span>마감: 3일 후</span></div>
-<button onClick=${v.toggleForm} style="height: 44px; border-radius: 12px; border: 0; background: #1F3A5F; color: #FFFFFF; font-weight: 700">투표 올리기</button>
+<div style="display: flex; gap: 12px; align-items: center; font-size: 13px; color: #4F433E"><label style="display: flex; gap: 4px; align-items: center"><input type="checkbox" checked=${v.vMulti} onChange=${v.toggleVMulti} /> 복수선택</label><label style="display: flex; gap: 4px; align-items: center"><input type="checkbox" checked=${v.vAnon} onChange=${v.toggleVAnon} /> 익명</label><span>마감: 3일 후</span></div>
+<button onClick=${v.addVote} style="height: 44px; border-radius: 12px; border: 0; background: #1F3A5F; color: #FFFFFF; font-weight: 700">투표 올리기</button>
 </section>
 ` : null}
-<div style="font-size: 13px; color: #6B5A52">진행 중인 투표가 없습니다.</div>
+${v.noOpenVotes ? html`<div style="font-size: 13px; color: #6B5A52">진행 중인 투표가 없습니다.</div>` : null}
+${(v.votes || []).map((_vt) => html`
+<section style="background: #FFFFFF; border: 1px solid #F0DDCF; border-radius: 18px; padding: 16px; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; justify-content: space-between; align-items: center; gap: 8px"><span style="font-weight: 700; font-size: 15px">${_vt.title}</span><span style="flex: none; font-size: 11px; color: ${_vt.badgeFg}; background: ${_vt.badgeBg}; padding: 3px 8px; border-radius: 6px">${_vt.badge}</span></div>
+<div style="font-size: 12px; color: #6B5A52">${_vt.meta}</div>
+${(_vt.rows || []).map((_r) => html`
+<button onClick=${_r.pick} disabled=${!_vt.open} style="position: relative; min-height: 44px; border-radius: 12px; border: 1.5px solid ${_r.border}; overflow: hidden; display: flex; flex-direction: column; justify-content: center; padding: 6px 12px; background: #FFFFFF; color: #2A211E; text-align: left; width: 100%">
+<div style="position: absolute; left: 0; top: 0; bottom: 0; width: ${_r.pct}%; background: ${_r.fill}"></div>
+<div style="position: relative; width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 8px"><span style="font-weight: 700; font-size: 14px">${_r.mark}${_r.label}</span><span style="flex: none; font-size: 13px; color: #4F433E">${_r.pct}% · ${_r.n}명</span></div>
+${_r.hasWho ? html`<div style="position: relative; font-size: 11px; color: #6B5A52; margin-top: 2px">${_r.who}</div>` : null}
+</button>
+`)}
+${_vt.open ? html`<button onClick=${_vt.submit} style="height: 44px; border-radius: 12px; border: 0; background: #C73E24; color: #FFFFFF; font-weight: 700">${_vt.submitLabel}</button>` : null}
+${v.isAdmin ? html`<div style="display: flex; justify-content: flex-end; gap: 4px">${_vt.open ? html`<button onClick=${_vt.close} style="height: 32px; border: 0; background: none; color: #1F3A5F; font-size: 12px; font-weight: 700">마감하기</button>` : null}<button onClick=${_vt.remove} style="height: 32px; border: 0; background: none; color: #9B2C1C; font-size: 12px">삭제</button></div>` : null}
+</section>
+`)}
 <section style="background: #FFFFFF; border: 1px solid #F0DDCF; border-radius: 18px; padding: 16px; display: flex; flex-direction: column; gap: 10px">
 <div style="display: flex; justify-content: space-between; align-items: center"><span style="font-weight: 700; font-size: 15px">2026 송년회 날짜투표</span><span style="font-size: 11px; color: #6B5A52; background: #EEE8E4; padding: 3px 8px; border-radius: 6px">종료 · 16명 참여</span></div>
 <div style="font-size: 12px; color: #6B5A52">복수선택 · 허윤석</div>
@@ -616,18 +701,18 @@ ${(v.posts || []).map((_q) => html`
 <article style="background: #FFFFFF; border: 1px solid #F0DDCF; border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 6px">
 <div style="display: flex; justify-content: space-between; align-items: center">
 <div style="font-size: 12px; color: #6B5A52"><b style="color: #C73E24">${_q.cat}</b> · ${_q.meta}</div>
-<button onClick=${_q.remove} aria-label="내 글 삭제" style="border: 0; background: none; color: #9B2C1C; font-size: 12px; height: 28px; padding: 0 4px">삭제</button>
+${_q.canDel ? html`<button onClick=${_q.remove} aria-label="글 삭제" style="border: 0; background: none; color: #9B2C1C; font-size: 12px; height: 28px; padding: 0 4px">삭제</button>` : null}
 </div>
 ${_q.hasBody ? html`<div style="font-size: 14px; white-space: pre-line">${_q.body}</div>` : null}
 ${_q.hasPhotos ? html`
 <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; margin-top: 2px">
 ${(_q.photos || []).map((_ph) => html`
-<button onClick=${_ph.view} aria-label="사진 크게 보기" style="padding: 0; border: 0; aspect-ratio: 1 / 1; border-radius: 8px; overflow: hidden; background: #F3EEEA"><img src=${_ph.url} alt=${_ph.name} style="width: 100%; height: 100%; object-fit: cover; display: block" /></button>
+<button onClick=${_ph.view} aria-label="사진 크게 보기" style="padding: 0; border: 0; aspect-ratio: 1 / 1; border-radius: 8px; overflow: hidden; background: #F3EEEA"><img src=${_ph.thumb} alt=${_ph.name} loading="lazy" referrerpolicy="no-referrer" style="width: 100%; height: 100%; object-fit: cover; display: block" /></button>
 `)}
 </div>
 ` : null}
 ${(_q.files || []).map((_f) => html`
-<a href=${_f.url} download=${_f.name} style="display: flex; align-items: center; gap: 8px; border: 1px solid #E5CFC1; border-radius: 10px; padding: 0 10px; min-height: 44px; text-decoration: none; color: #1F3A5F">
+<a href=${_f.url} target="_blank" rel="noopener" style="display: flex; align-items: center; gap: 8px; border: 1px solid #E5CFC1; border-radius: 10px; padding: 0 10px; min-height: 44px; text-decoration: none; color: #1F3A5F">
 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"></path></svg>
 <span style="flex: 1; min-width: 0; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">${_f.name}</span>
 <span style="font-size: 11px; color: #6B5A52">${_f.sizeText}</span>
@@ -667,6 +752,9 @@ ${(v.memList || []).map((_m) => html`
 ` : null}
 </main>
 
+${v.hasBusy ? html`<div role="status" style="position: absolute; left: 50%; transform: translateX(-50%); bottom: 80px; z-index: 6; background: #1F3A5F; color: #FFFFFF; font-size: 13px; font-weight: 700; padding: 10px 16px; border-radius: 999px; box-shadow: 0 4px 12px rgba(0,0,0,.18); white-space: nowrap">${v.busy}</div>` : null}
+${v.hasErr2 ? html`<button onClick=${v.clearErr} role="alert" style="position: absolute; left: 16px; right: 16px; bottom: 80px; z-index: 6; background: #F6E1DE; color: #9B2C1C; font-size: 13px; font-weight: 700; padding: 12px 14px; border-radius: 12px; border: 1px solid #E5A48F; text-align: left">${v.err} <span style="font-weight: 400; color: #6B5A52">· 눌러서 닫기</span></button>` : null}
+
 <nav style="position: absolute; left: 0; right: 0; bottom: 0; height: 68px; background: #FFFFFF; border-top: 1px solid #F0DDCF; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); z-index: 2">
 ${(v.tabs || []).map((_t) => html`
 <button onClick=${_t.go} aria-label=${_t.label} style="border: 0; background: none; color: ${_t.color}; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 11px; font-weight: ${_t.weight}">
@@ -685,7 +773,7 @@ ${v.notAuthed ? html`
 <label style="font-size: 13px; font-weight: 700; color: #1F3A5F; display: flex; flex-direction: column; gap: 6px">비밀번호<input type="password" inputmode="numeric" autocomplete="off" value=${v.pw} onInput=${v.setPw} placeholder="모임 비밀번호" style="height: 48px; border: 1.5px solid #E5CFC1; border-radius: 12px; padding: 0 14px; font-size: 16px; box-sizing: border-box; width: 100%; background: #FFFFFF; letter-spacing: 4px" /></label>
 <label style="font-size: 13px; font-weight: 700; color: #1F3A5F; display: flex; flex-direction: column; gap: 6px">이름<input value=${v.nameIn} onInput=${v.setNameIn} autocomplete="off" placeholder="본인 성명 (예: 홍길동)" style="height: 48px; border: 1.5px solid #E5CFC1; border-radius: 12px; padding: 0 14px; font-size: 16px; box-sizing: border-box; width: 100%; background: #FFFFFF" /></label>
 ${v.hasErr ? html`<div role="alert" style="font-size: 13px; color: #9B2C1C; background: #F6E1DE; border-radius: 10px; padding: 10px 12px">${v.loginErr}</div>` : null}
-<button type="submit" style="height: 52px; border-radius: 14px; border: 0; background: #C73E24; color: #FFFFFF; font-size: 16px; font-weight: 700">입장하기</button>
+<button type="submit" style="height: 52px; border-radius: 14px; border: 0; background: #C73E24; color: #FFFFFF; font-size: 16px; font-weight: 700">${v.loginLabel}</button>
 </form>
 <div style="font-size: 12px; color: #6B5A52; line-height: 1.6">동호회 명단에 있는 이름만 들어올 수 있어요.<br />비밀번호는 총무에게 문의하세요.</div>
 </div>
@@ -693,7 +781,7 @@ ${v.hasErr ? html`<div role="alert" style="font-size: 13px; color: #9B2C1C; back
 
 ${v.hasViewer ? html`
 <div style="position: absolute; inset: 0; z-index: 5; background: rgba(20,14,12,.92); display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 16px; box-sizing: border-box; gap: 12px">
-<img src=${v.viewerUrl} alt="첨부 사진" style="max-width: 100%; max-height: 700px; object-fit: contain; border-radius: 8px" />
+ <img src=${v.viewerUrl} alt="첨부 사진" referrerpolicy="no-referrer" style="max-width: 100%; max-height: 700px; object-fit: contain; border-radius: 8px" />
 <button onClick=${v.closeViewer} style="height: 44px; padding: 0 24px; border-radius: 12px; border: 0; background: #FFFFFF; color: #2A211E; font-weight: 700">닫기</button>
 </div>
 ` : null}
@@ -758,6 +846,7 @@ class App extends Component {
     };
     this.fit();
     window.addEventListener('resize', this.fit);
+    this.boot();
   }
   componentWillUnmount() { window.removeEventListener('resize', this.fit); super.componentWillUnmount && super.componentWillUnmount(); }
   render() {
